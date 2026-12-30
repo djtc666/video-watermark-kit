@@ -1,0 +1,6 @@
+# 本地放置的 FFmpeg 二进制（体积超过 GitHub 单文件限制，不入库）
+tools/
+
+# 本地测试产物
+*.mp4
+frame*.png
