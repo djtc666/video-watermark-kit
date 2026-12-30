@@ -32,11 +32,19 @@ description: "去除视频中固定位置的水印/台标/logo（如右下角平
    ```
    ffmpeg -y -v error -i "input.mp4" -vf "delogo=x=<X>:y=<Y>:w=<W>:h=<H>" -c:v libx264 -crf 18 -preset slow -c:a copy "output.mp4"
    ```
-   或调用 [scripts/delogo.bat](scripts/delogo.bat)：
-   ```
-   delogo.bat <input> <x> <y> <w> <h> [output]
-   ```
-   省略 output 时自动生成 `<输入名>_delogo.mp4`；脚本优先使用随包 `tools/ffmpeg.exe`，否则用 PATH 中的 ffmpeg。
+    或调用 [scripts/delogo.bat](scripts/delogo.bat)（推荐，已内置探测与校验）：
+    ```
+    delogo.bat <input> <x> <y> <w> <h> [output] [开关]
+    ```
+    脚本会自动完成：定位 ffmpeg（随包 `tools\` → PATH → winget/scoop 等）→ ffprobe 读取真实分辨率 → 按 `margin` 外扩矩形 → 校验矩形是否越界或贴边 → 处理 → 输出前后帧对比图。常用开关：
+    - `/method=delogo|crop|blur|cover` 四种策略（`/method crop` 空格写法同样有效）
+    - `/margin=N` 外扩像素（默认 4，`/no-margin` 关闭）
+    - `/start=S /end=E` 仅处理时间段（水印晚出现或只出现一段时必备）
+    - `/crf=N` `/preset=NAME` `/codec=NAME` 质量与编码控制
+    - `/preview` 输出前后对比帧 PNG，便于自查残留
+    - `/dry-run` 只打印将要执行的 ffmpeg 命令，便于排错
+    - 省略 output 时自动生成 `<输入名>_delogo.mp4`；已存在的输出默认报错退出，需 `/y` 才覆盖。
+
 5. **验证**：对输出视频在相同时间点抽帧，放大原水印区域，确认文字与边框完全消失。如实报告残留痕迹（复杂背景会有轻微插值模糊），不得未验证就宣称成功。
 6. **交付**：告知输出文件路径并注册工件；删除临时帧图；原视频保持未动。
 

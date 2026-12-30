@@ -1,0 +1,26 @@
+# ---------------------------------------------------------------------------
+# Line endings.
+#
+# Windows batch files MUST keep CRLF right down to the stored blob. cmd.exe
+# parses labels and multi-line parenthesised blocks unreliably when a file has
+# only LF endings, and people frequently get this code by downloading the ZIP
+# from GitHub - which serves the blob bytes as-is, ignoring any checkout-time
+# eol conversion. So disable git's text normalisation entirely (-text) rather
+# than using "text eol=crlf", which would still store LF in the repository.
+*.bat    -text
+*.cmd    -text
+*.reg    -text
+
+# Documentation is fine with LF everywhere.
+*.md     text eol=lf
+*.txt    text eol=lf
+
+# Never let git mangle binary content.
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.mp4    binary
+*.mov    binary
+*.mkv    binary
+*.exe    binary
+*.dll    binary

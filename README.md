@@ -115,27 +115,63 @@ AI 会自动执行：
 
 ### 方法二：一键脚本（无需 AI）
 
+`delogo.bat` 是一个独立、自校验的 Windows 批处理工具，不依赖任何 AI 组件：
+
 ```bat
-remove-video-watermark\scripts\delogo.bat <输入视频> <x> <y> <w> <h> [输出视频]
+remove-video-watermark\scripts\delogo.bat <输入视频> <x> <y> <w> <h> [输出视频] [开关]
 ```
 
 | 参数 | 含义 |
 |---|---|
-| `输入视频` | 原视频路径（含空格请加引号） |
+| `输入视频` | 原视频路径；**传目录则自动进入批量模式**（递归处理所有视频） |
 | `x` `y` | 水印矩形**左上角**像素坐标 |
 | `w` `h` | 水印矩形的宽、高（像素） |
 | `输出视频` | 可选。省略时自动生成 `<输入名>_delogo.mp4` |
 
-示例（1280×720 视频，右下角约 91×47 的水印，外扩 4px 边距）：
+脚本执行链路（每一步都会打印出来，便于排错）：
+
+1. **定位 FFmpeg**：随包 `tools\` → 脚本同级 `tools\` → `PATH` → winget → scoop → Chocolatey → `C:\ffmpeg\bin`，找不到时给出可直接复制的安装命令并以退出码 `2` 结束；
+2. **ffprobe 探测真实流信息**：分辨率、编码、帧率、时长、是否存在音轨；
+3. **按 `margin` 自动外扩矩形**，并把矩形与真实画面尺寸做**边界校验**——越界或贴边时给出「x 允许 1..N」这样的精确提示，而不是让 ffmpeg 抛一句看不懂的原生报错；
+4. 组装滤镜图并处理，`-c:a copy` 保留音轨，`-n` 保证**已存在的输出不会被静默覆盖**；
+5. 打印输出路径、前后体积、编码耗时与实际生效的矩形；`/preview` 还会导出修复前后各一帧的 PNG 供放大比对。
+
+常用开关（`/key=value` 与 `/key value` 两种写法等价，cmd 会把 `=` 当作参数分隔符，脚本已兼容）：
+
+| 开关 | 作用 |
+|---|---|
+| `/method=delogo\|crop\|blur\|cover` | 四种策略，默认 `delogo`；`crop` 会自动裁掉包含水印的整条边带并保留更大的剩余画面 |
+| `/margin=N` | 四周外扩像素，默认 4；`/no-margin` 关闭 |
+| `/start=S /end=E` | 仅在该时间段内处理，适合水印晚出现或只出现一段 |
+| `/crf=N` `/preset=NAME` `/codec=NAME` | 质量、编码速度与编码器 |
+| `/preview` | 额外导出前后对比帧 PNG |
+| `/dry-run` | 只打印将要执行的 FFmpeg 命令，不改动任何文件 |
+| `/log=FILE` | 保存 FFmpeg 完整输出，便于提 issue |
+| `/quiet` `/y` `/?` | 精简输出 / 允许覆盖已存在输出 / 完整帮助 |
+
+退出码：`0` 成功、`1` 用法错误、`2` 未找到 FFmpeg、`3` 输入不存在、`4` 参数非法、`5` FFmpeg 失败、`6` 无法写出。批量模式下只要有一个文件失败就返回 `5`。
+
+示例（1280×720 视频，右下角约 91×47 的水印）：
 
 ```bat
-remove-video-watermark\scripts\delogo.bat "我的视频.mp4" 1139 651 101 57
-:: 输出：我的视频_delogo.mp4
+:: 最简用法：自动外扩 4px、输出到同目录
+remove-video-watermark\scripts\delogo.bat "我的视频.mp4" 1139 651 91 47
 
-remove-video-watermark\scripts\delogo.bat "我的视频.mp4" 1139 651 101 57 "D:\out\clean.mp4"
+:: 指定输出路径、加快编码、留存日志
+remove-video-watermark\scripts\delogo.bat "我的视频.mp4" 1139 651 91 47 "D:\out\clean.mp4" /preset=fast /log=run.log
+
+:: 水印只在开头 12 秒出现
+remove-video-watermark\scripts\delogo.bat "我的视频.mp4" 20 20 160 60 /start=0 /end=12
+
+:: 不接受插值模糊 -> 直接裁掉包含水印的边带
+remove-video-watermark\scripts\delogo.bat "我的视频.mp4" 1139 651 91 47 /method=crop
+
+:: 先看看会执行什么命令，不改动任何文件
+remove-video-watermark\scripts\delogo.bat "我的视频.mp4" 1139 651 91 47 /dry-run
+
+:: 整个导出目录批量处理，H.265，并输出前后对比帧
+remove-video-watermark\scripts\delogo.bat "D:\exports" 1139 651 91 47 /codec=libx265 /preview
 ```
-
-脚本逻辑：优先使用 `%~dp0..\..\tools\ffmpeg.exe`（即仓库根目录 `tools\`），否则回退到 PATH 中的 `ffmpeg`。
 
 ### 方法三：原始 FFmpeg 命令（跨平台）
 
